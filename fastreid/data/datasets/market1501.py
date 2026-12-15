@@ -1,3 +1,4 @@
+
 # encoding: utf-8
 """
 @author:  sherlock
@@ -42,9 +43,11 @@ class Market1501(ImageDataset):
         if osp.isdir(data_dir):
             self.data_dir = data_dir
         else:
-            warnings.warn('The current data structure is deprecated. Please '
-                          'put data folders such as "bounding_box_train" under '
-                          '"Market-1501-v15.09.15".')
+            warnings.warn(
+                'The current data structure is deprecated. Please '
+                'put data folders such as "bounding_box_train" under '
+                '"Market-1501-v15.09.15".'
+            )
 
         self.train_dir = osp.join(self.data_dir, 'bounding_box_train')
         self.query_dir = osp.join(self.data_dir, 'query')
@@ -58,32 +61,51 @@ class Market1501(ImageDataset):
             self.query_dir,
             self.gallery_dir,
         ]
+
         if self.market1501_500k:
             required_files.append(self.extra_gallery_dir)
+
         self.check_before_run(required_files)
 
         train = lambda: self.process_dir(self.train_dir)
         query = lambda: self.process_dir(self.query_dir, is_train=False)
-        gallery = lambda: self.process_dir(self.gallery_dir, is_train=False) + \
-                          (self.process_dir(self.extra_gallery_dir, is_train=False) if self.market1501_500k else [])
+        gallery = lambda: (
+            self.process_dir(self.gallery_dir, is_train=False)
+            + (
+                self.process_dir(self.extra_gallery_dir, is_train=False)
+                if self.market1501_500k
+                else []
+            )
+        )
 
-        super(Market1501, self).__init__(train, query, gallery, **kwargs)
+        super(Market1501, self).__init__(
+            train, query, gallery, **kwargs
+        )
 
     def process_dir(self, dir_path, is_train=True):
         img_paths = glob.glob(osp.join(dir_path, '*.jpg'))
         pattern = re.compile(r'([-\d]+)_c(\d)')
 
         data = []
+
         for img_path in img_paths:
-            pid, camid = map(int, pattern.search(img_path).groups())
-            if pid == -1:
-                continue  # junk images are just ignored
-            assert 0 <= pid <= 1501  # pid == 0 means background
+            pid, camid = map(
+                int, pattern.search(img_path).groups()
+            )
+
+            # Exclude junk and background identities.
+            if pid in self._junk_pids:
+                continue
+
+            assert 0 <= pid <= 1501
             assert 1 <= camid <= 6
+
             camid -= 1  # index starts from 0
+
             if is_train:
                 pid = self.dataset_name + "_" + str(pid)
                 camid = self.dataset_name + "_" + str(camid)
+
             data.append((img_path, pid, camid))
 
         return data
